@@ -37,7 +37,7 @@ import java.util.concurrent.Future;
 public class MainActivity extends Activity {
     private static final int SAVE_GPX = 1;
     private static final long LOAD_TIMEOUT_MS = 25_000;
-    private static final String TIMEOUT_MESSAGE = "Google マップからの応答が時間内に届きませんでした。";
+    private static final String TIMEOUT_MESSAGE = "サーバーからの応答が時間内に届きませんでした。";
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService routeWorker = Executors.newFixedThreadPool(2);
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
@@ -88,26 +88,43 @@ public class MainActivity extends Activity {
         super.onDestroy();
     }
 
+    private String osrmCoordinates;
+
     private void load(String text) {
+        osrmCoordinates = null;
+        load(text, null);
+    }
+
+    private void load(String text, Osrm.Mode mode) {
+        String coordinates = osrmCoordinates;
         int attempt = ++loadAttempt;
         screen("経路を取得中");
-        TextView status = line("Google マップの共有リンクを開いています。");
+        TextView status = line(mode == null ? "Google マップの共有リンクを開いています。" : "OSRM で再計算しています。");
         status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         ProgressBar progress = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
         progress.setIndeterminate(true);
         content.addView(progress, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         Future<?> request = routeWorker.submit(() -> {
             try {
-                MapsRoutes.Result loaded = MapsRoutes.load(text, () ->
-                        onScreen(() -> {
-                            if (attempt == loadAttempt) status.setText("経路候補をダウンロードしています。");
-                        }));
+                MapsRoutes.Result loaded;
+                if (mode == null) {
+                    MapsRoutes.Page page = MapsRoutes.resolve(text);
+                    String stops = Osrm.coordinates(page.url());
+                    onScreen(() -> {
+                        if (attempt == loadAttempt) osrmCoordinates = stops;
+                    });
+                    loaded = MapsRoutes.load(page, () -> onScreen(() -> {
+                        if (attempt == loadAttempt) status.setText("経路候補をダウンロードしています。");
+                    }));
+                } else {
+                    loaded = Osrm.load(coordinates, mode);
+                }
                 finishLoad(attempt, () -> {
                     result = loaded;
                     showRoutes();
                 });
             } catch (JSONException error) {
-                finishLoad(attempt, () -> loadError(text, "Google マップの経路データ形式に対応できませんでした。"));
+                finishLoad(attempt, () -> loadError(text, "経路データの形式に対応できませんでした。"));
             } catch (SocketTimeoutException error) {
                 finishLoad(attempt, () -> loadError(text, TIMEOUT_MESSAGE));
             } catch (IOException error) {
@@ -134,7 +151,15 @@ public class MainActivity extends Activity {
     private void loadError(String text, String message) {
         screen("経路を取得できませんでした");
         line(message == null ? "通信状態と共有リンクをご確認ください。" : message);
-        button("再試行", () -> load(text));
+        if (osrmCoordinates != null) {
+            int count = osrmCoordinates.split(";").length;
+            line("再計算すると " + count + " 地点の座標を routing.openstreetmap.de に送信します。"
+                    + "Google マップの経路や回避設定は引き継がれません。");
+            for (Osrm.Mode mode : Osrm.Mode.values()) {
+                button("OSRM で再計算（" + mode.label + "）", () -> load(text, mode));
+            }
+        }
+        button("Google マップで再試行", () -> load(text));
     }
 
     private void showRoutes() {

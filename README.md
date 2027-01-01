@@ -24,7 +24,13 @@ Android 6.0（API 23）以降が対象です。経路の取得と背景地図の
 
 共有 Intent の短縮リンクを解決し、Google マップのウェブプレビューが返す候補の座標列を使用します。共有時に選択していた候補を確実に特定できないため、複数候補から選択します。ウェブ側の再計算によって候補や距離が変わる場合があります。ウェブプレビューは公開 API ではないため、応答形式が変わると取得できなくなる可能性があります。
 
-プレビューがバイナリ形式で返された場合は、経路候補を読み込めず、GPX を作成できません。アプリには「未対応のバイナリ形式」と表示されます。
+### Google マップから取得できない場合
+
+プレビューが未対応のバイナリ形式だった場合など、共有リンクの展開後に経路取得に失敗すると、全地点の座標を読み取れた場合に限り「OSRM で再計算」が表示されます。自転車か自動車を選ぶと、出発地・経由地・目的地の座標を順番に [OSRM の公開サーバー](https://routing.openstreetmap.de/) に送ります。共有リンク自体は OSRM に送りません。公開サーバーの稼働状況によっては取得できないことがあります。
+
+OpenStreetMap の道路網を使って新しく計算するため、Google マップで選んだ道や高速道路などの回避設定は引き継がれません。地図で経路を確認してから GPX を開くか保存してください。
+
+座標を含む経路 URL（2〜25 地点）に対応します。地名だけで座標がない地点、現在地が未確定のリンクなどは再計算できません。
 
 背景地図は [OpenStreetMap](https://www.openstreetmap.org/copyright) です。表示範囲の地図画像を OpenStreetMap から取得します。背景画像が取得できないときも経路の線は表示します。
 
@@ -38,7 +44,7 @@ JDK 17 と Android SDK Platform 35 を用意してください。Android Studio 
 .\gradlew.bat assembleDebug lintDebug
 ```
 
-macOS・Linux では `./gradlew assembleDebug lintDebug` を実行します。
+macOS・Linux では `./gradlew testDebugUnitTest assembleDebug lintDebug` を実行します。
 
 USB デバッグが有効な端末へインストールするには、Android SDK Platform-Tools の `adb` を使います。
 

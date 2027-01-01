@@ -36,14 +36,18 @@ final class MapsRoutes {
         }
     }
     record Result(String destination, List<Route> routes) {}
-    private record Page(URL url, String body) {}
+    record Page(URL url, String body) {}
 
-    static Result load(String sharedText, Runnable onPreviewRequest) throws IOException, JSONException {
+    static Page resolve(String sharedText) throws IOException {
         URL link = findLink(sharedText);
         Page directions = fetch(link, false);
         if (!directions.url().getPath().matches("/maps/dir(?:/.*)?")) {
             throw new IOException("Google マップの「経路」から共有してください。");
         }
+        return directions;
+    }
+
+    static Result load(Page directions, Runnable onPreviewRequest) throws IOException, JSONException {
         Matcher preview = PREVIEW.matcher(directions.body());
         if (!preview.find()) {
             throw new IOException("経路データが見つかりません。出発地と目的地が入った経路を共有してください。");
