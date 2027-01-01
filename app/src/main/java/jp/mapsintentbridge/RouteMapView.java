@@ -27,8 +27,8 @@ import javax.net.ssl.HttpsURLConnection;
 
 final class RouteMapView extends View {
     private static final int TILE_SIZE = 256;
-    private static final int[] COLORS = {0xff1557b0, 0xffa02971, 0xff087861, 0xffa64a00};
-    private static final int[] DARK_LABEL_COLORS = {0xff9bc8ff, 0xffffa8d5, 0xff82e6cc, 0xffffbf83};
+    private static final int[] COLORS = {0xff1557b0, 0xffa02971, 0xff087861, 0xffa64a00, 0xff6437af, 0xff9b2828};
+    private static final int[] DARK_LABEL_COLORS = {0xff9bc8ff, 0xffffa8d5, 0xff82e6cc, 0xffffbf83, 0xffc8aeff, 0xffffa19c};
     private static final String USER_AGENT =
             "MapsIntentBridge/1.0 (+https://github.com/mk-822/MapsIntentBridge)";
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);

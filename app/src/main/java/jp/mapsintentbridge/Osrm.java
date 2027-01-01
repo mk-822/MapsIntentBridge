@@ -12,6 +12,7 @@ import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -131,6 +132,22 @@ final class Osrm {
         } finally {
             connection.disconnect();
         }
+    }
+
+    static MapsRoutes.Result combine(Map<Mode, MapsRoutes.Result> responses) {
+        List<MapsRoutes.Route> routes = new ArrayList<>();
+        String title = "OSRM の再計算結果";
+        for (Mode mode : Mode.values()) {
+            MapsRoutes.Result response = responses.get(mode);
+            if (response == null) {
+                title = "OSRM（" + mode.label + "は取得失敗）";
+                continue;
+            }
+            for (MapsRoutes.Route route : response.routes()) {
+                routes.add(new MapsRoutes.Route(mode.label, route.distance(), route.duration(), route.points()));
+            }
+        }
+        return new MapsRoutes.Result(title, routes);
     }
 
     static MapsRoutes.Result parse(String body, Mode mode) throws JSONException, IOException {

@@ -30,6 +30,9 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.SocketTimeoutException;
+import java.util.ArrayList;
+import java.util.EnumMap;
+import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
@@ -92,50 +95,40 @@ public class MainActivity extends Activity {
 
     private void load(String text) {
         osrmCoordinates = null;
-        load(text, null);
-    }
-
-    private void load(String text, Osrm.Mode mode) {
-        String coordinates = osrmCoordinates;
         int attempt = ++loadAttempt;
         screen("経路を取得中");
-        TextView status = line(mode == null ? "Google マップの共有リンクを開いています。" : "OSRM で再計算しています。");
+        TextView status = line("Google マップの共有リンクを開いています。");
         status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         ProgressBar progress = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
         progress.setIndeterminate(true);
         content.addView(progress, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         Future<?> request = routeWorker.submit(() -> {
             try {
-                MapsRoutes.Result loaded;
-                if (mode == null) {
-                    MapsRoutes.Page page = MapsRoutes.resolve(text);
-                    String stops = Osrm.coordinates(page.url());
-                    onScreen(() -> {
-                        if (attempt == loadAttempt) osrmCoordinates = stops;
-                    });
-                    loaded = MapsRoutes.load(page, () -> onScreen(() -> {
-                        if (attempt == loadAttempt) status.setText("経路候補をダウンロードしています。");
-                    }));
-                } else {
-                    loaded = Osrm.load(coordinates, mode);
-                }
+                MapsRoutes.Page page = MapsRoutes.resolve(text);
+                String stops = Osrm.coordinates(page.url());
+                onScreen(() -> {
+                    if (attempt == loadAttempt) osrmCoordinates = stops;
+                });
+                MapsRoutes.Result loaded = MapsRoutes.load(page, () -> onScreen(() -> {
+                    if (attempt == loadAttempt) status.setText("経路候補をダウンロードしています。");
+                }));
                 finishLoad(attempt, () -> {
                     result = loaded;
                     showRoutes();
                 });
             } catch (JSONException error) {
-                finishLoad(attempt, () -> loadError(text, "経路データの形式に対応できませんでした。"));
+                finishLoad(attempt, () -> googleFailed(text, "経路データの形式に対応できませんでした。"));
             } catch (SocketTimeoutException error) {
-                finishLoad(attempt, () -> loadError(text, TIMEOUT_MESSAGE));
+                finishLoad(attempt, () -> googleFailed(text, TIMEOUT_MESSAGE));
             } catch (IOException error) {
-                finishLoad(attempt, () -> loadError(text, error.getLocalizedMessage()));
+                finishLoad(attempt, () -> googleFailed(text, error.getLocalizedMessage()));
             }
         });
         main.postDelayed(() -> {
             if (attempt != loadAttempt || isFinishing()) return;
             loadAttempt++;
             request.cancel(true);
-            loadError(text, TIMEOUT_MESSAGE);
+            googleFailed(text, TIMEOUT_MESSAGE);
         }, LOAD_TIMEOUT_MS);
     }
 
@@ -148,18 +141,54 @@ public class MainActivity extends Activity {
         });
     }
 
+    private void googleFailed(String text, String message) {
+        String coordinates = osrmCoordinates;
+        if (coordinates == null) {
+            loadError(text, message);
+            return;
+        }
+        int attempt = ++loadAttempt;
+        screen("OSRM で再計算中");
+        line("自転車と自動車の経路を検索しています。");
+        line("各地点の座標を routing.openstreetmap.de に送信します。");
+        EnumMap<Osrm.Mode, MapsRoutes.Result> responses = new EnumMap<>(Osrm.Mode.class);
+        List<Future<?>> requests = new ArrayList<>();
+        // Collect results on the UI thread. Keep successful routes even on timeout.
+        Runnable complete = () -> finishLoad(attempt, () -> {
+            result = Osrm.combine(responses);
+            if (result.routes().isEmpty()) {
+                loadError(text, "OSRM で自転車・自動車の経路を取得できませんでした。");
+            } else {
+                showRoutes();
+            }
+        });
+        for (Osrm.Mode mode : Osrm.Mode.values()) {
+            // Space out requests to the public server without waiting for the first response.
+            main.postDelayed(() -> requests.add(routeWorker.submit(() -> {
+                MapsRoutes.Result response;
+                try {
+                    response = Osrm.load(coordinates, mode);
+                } catch (IOException | JSONException error) {
+                    response = null;
+                }
+                MapsRoutes.Result received = response;
+                onScreen(() -> {
+                    if (attempt != loadAttempt) return;
+                    responses.put(mode, received);
+                    if (responses.size() == Osrm.Mode.values().length) complete.run();
+                });
+            })), mode.ordinal() * 1100L);
+        }
+        main.postDelayed(() -> {
+            for (Future<?> request : requests) request.cancel(true);
+            complete.run();
+        }, LOAD_TIMEOUT_MS);
+    }
+
     private void loadError(String text, String message) {
         screen("経路を取得できませんでした");
         line(message == null ? "通信状態と共有リンクをご確認ください。" : message);
-        if (osrmCoordinates != null) {
-            int count = osrmCoordinates.split(";").length;
-            line("再計算すると " + count + " 地点の座標を routing.openstreetmap.de に送信します。"
-                    + "Google マップの経路や回避設定は引き継がれません。");
-            for (Osrm.Mode mode : Osrm.Mode.values()) {
-                button("OSRM で再計算（" + mode.label + "）", () -> load(text, mode));
-            }
-        }
-        button("Google マップで再試行", () -> load(text));
+        button("再試行", () -> load(text));
     }
 
     private void showRoutes() {

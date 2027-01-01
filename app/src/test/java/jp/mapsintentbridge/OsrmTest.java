@@ -4,6 +4,8 @@ import org.junit.Test;
 
 import java.io.IOException;
 import java.net.URL;
+import java.util.EnumMap;
+import java.util.Collections;
 
 import static org.junit.Assert.*;
 
@@ -40,5 +42,20 @@ public class OsrmTest {
 
     @Test(expected = IOException.class) public void noRoute() throws Exception {
         Osrm.parse("{\"code\":\"NoRoute\"}", Osrm.Mode.CAR);
+    }
+
+    @Test public void automaticResultsKeepStableOrderAndSurvivePartialFailure() {
+        EnumMap<Osrm.Mode, MapsRoutes.Result> responses = new EnumMap<>(Osrm.Mode.class);
+        MapsRoutes.Route route = new MapsRoutes.Route("経路 1", "2 km", "5 分", Collections.emptyList());
+        MapsRoutes.Result response = new MapsRoutes.Result("OSRM", Collections.singletonList(route));
+        assertTrue(Osrm.combine(responses).routes().isEmpty());
+        responses.put(Osrm.Mode.CAR, response);
+        responses.put(Osrm.Mode.BIKE, null);
+        assertEquals("自動車", Osrm.combine(responses).routes().get(0).road());
+        responses.put(Osrm.Mode.BIKE, response);
+        MapsRoutes.Result both = Osrm.combine(responses);
+        assertEquals(2, both.routes().size());
+        assertEquals("自転車", both.routes().get(0).road());
+        assertEquals("自動車", both.routes().get(1).road());
     }
 }

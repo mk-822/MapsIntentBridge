@@ -10,8 +10,8 @@ android {
         applicationId 'jp.mapsintentbridge'
         minSdk 23
         targetSdk 34
-        versionCode 4
-        versionName '1.0.0-alpha.3'
+        versionCode 5
+        versionName '1.0.0-alpha.4'
     }
 
     compileOptions {
