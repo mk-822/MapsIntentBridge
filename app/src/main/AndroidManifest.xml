@@ -25,6 +25,28 @@
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="text/plain" />
+                <data android:mimeType="text/html" />
+                <data android:mimeType="text/uri-list" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="maps.app.goo.gl" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" />
+                <data android:host="www.google.com" />
+                <data android:host="www.google.co.jp" />
+                <data android:host="google.com" />
+                <data android:host="google.co.jp" />
+                <data android:host="maps.google.com" />
+                <data android:host="maps.google.co.jp" />
+                <data android:path="/maps/dir" />
+                <data android:pathPrefix="/maps/dir/" />
             </intent-filter>
         </activity>
         <provider android:name=".GpxProvider"

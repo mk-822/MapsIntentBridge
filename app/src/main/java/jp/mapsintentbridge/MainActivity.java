@@ -60,12 +60,10 @@ public class MainActivity extends Activity {
             String savedUri = state.getString("pendingSave");
             if (savedUri != null) pendingSave = Uri.parse(savedUri);
         }
-        if (Intent.ACTION_SEND.equals(intent.getAction())) {
-            CharSequence text = intent.getCharSequenceExtra(Intent.EXTRA_TEXT);
-            if (text != null) {
-                load(text.toString());
-                return;
-            }
+        String shared = SharedRoute.read(intent);
+        if (shared != null) {
+            load(shared);
+            return;
         }
         screen("Maps Intent Bridge");
         line("Google マップで経路を検索し、「共有」から Maps Intent Bridge を選んでください。");
