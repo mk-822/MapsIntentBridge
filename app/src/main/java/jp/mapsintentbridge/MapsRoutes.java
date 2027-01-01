@@ -107,13 +107,22 @@ final class MapsRoutes {
                         if (body.size() + count > MAX_BYTES) throw new IOException("経路データが大きすぎます。");
                         body.write(buffer, 0, count);
                     }
-                    return new Page(url, new String(body.toByteArray(), StandardCharsets.UTF_8));
+                    return new Page(url, decodeBody(body.toByteArray(), preview));
                 }
             } finally {
                 connection.disconnect();
             }
         }
         throw new IOException("共有リンクの転送先を取得できませんでした。");
+    }
+
+    static String decodeBody(byte[] bytes, boolean preview) throws IOException {
+        // The observed binary preview starts with SOH, which trim() would discard.
+        if (preview && bytes.length > 0 && bytes[0] == 1) {
+            throw new IOException("Google マップが未対応のバイナリ形式で経路を返しました。"
+                    + "この形式からは GPX を作成できません。");
+        }
+        return new String(bytes, StandardCharsets.UTF_8);
     }
 
     // The Maps web preview provides one geometry per route, in route order.
